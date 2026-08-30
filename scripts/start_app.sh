@@ -1,15 +1,33 @@
 #!/bin/bash
 set -euo pipefail
 
-# Despliega siempre la imagen más reciente publicada en ECR.
-APP_VERSION="latest"
+APP_DIR="/opt/mi-app"
+APP_VERSION_FILE="$APP_DIR/.app-version"
+
+if [[ -z "${APP_VERSION:-}" ]]; then
+  if [[ -f "$APP_VERSION_FILE" ]]; then
+    APP_VERSION="$(cat "$APP_VERSION_FILE")"
+  else
+    echo "ERROR: APP_VERSION no está definido y no existe $APP_VERSION_FILE" >&2
+    exit 1
+  fi
+fi
 export APP_VERSION
 
-cd /opt/mi-app
+cd "$APP_DIR"
 
 # Autentica Docker con ECR usando el rol de la instancia (sin credenciales hardcodeadas)
-AWS_REGION="${AWS_REGION:-us-east-1}"
-ECR_REGISTRY="${ECR_REGISTRY:-157611948522.dkr.ecr.us-east-1.amazonaws.com}"
+AWS_REGION="${AWS_REGION:-}"
+ECR_REGISTRY="${ECR_REGISTRY:-}"
+if [[ -z "$AWS_REGION" ]]; then
+  echo "ERROR: AWS_REGION no está definido" >&2
+  exit 1
+fi
+export AWS_REGION
+if [[ -z "$ECR_REGISTRY" ]]; then
+  ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+  ECR_REGISTRY="${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+fi
 export ECR_REGISTRY
 
 aws ecr get-login-password --region "$AWS_REGION" | \
