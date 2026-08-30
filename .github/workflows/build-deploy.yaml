@@ -134,10 +134,6 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      - name: Escribir la versión en el artefacto
-        run: |
-          echo "${{ github.sha }}" > .app-version
-
       - name: Verificar estructura
         run: |
           echo "--- Raíz ---"
@@ -149,23 +145,13 @@ jobs:
         env:
           DEPLOY_AWS_REGION: ${{ vars.AWS_REGION }}
           DEPLOY_ECR_REGISTRY: ${{ vars.ECR_REGISTRY }}
-          DEPLOY_APP_VERSION: ${{ github.sha }}
         run: |
           cat > scripts/start_app.sh <<EOF
           #!/bin/bash
           set -euo pipefail
 
           APP_DIR="/opt/mi-app"
-          APP_VERSION_FILE="\$APP_DIR/.app-version"
-
-          APP_VERSION="\${APP_VERSION:-${DEPLOY_APP_VERSION}}"
-          if [[ -z "\$APP_VERSION" && -f "\$APP_VERSION_FILE" ]]; then
-            APP_VERSION="\$(cat "\$APP_VERSION_FILE")"
-          fi
-          if [[ -z "\$APP_VERSION" ]]; then
-            echo "ERROR: APP_VERSION no está definido" >&2
-            exit 1
-          fi
+          APP_VERSION="\${APP_VERSION:-latest}"
           export APP_VERSION
 
           cd "\$APP_DIR"
@@ -207,26 +193,14 @@ jobs:
             --s3-location "s3://${{ vars.S3_BUCKET }}/$S3_KEY" \
             --source .
 
-          S3_VERSION_ID="$(aws s3api head-object \
-            --bucket "${{ vars.S3_BUCKET }}" \
-            --key "$S3_KEY" \
-            --query 'VersionId' --output text)"
-
-          if [[ -z "$S3_VERSION_ID" || "$S3_VERSION_ID" == "None" ]]; then
-            echo "::error::No se obtuvo VersionId del objeto S3 $S3_KEY. Verifica que el bucket tenga versioning activado."
-            exit 1
-          fi
-
           echo "s3_key=$S3_KEY" >> "$GITHUB_OUTPUT"
-          echo "s3_version_id=$S3_VERSION_ID" >> "$GITHUB_OUTPUT"
 
       - name: Crear deployment en CodeDeploy
         env:
           S3_KEY: ${{ steps.s3_push.outputs.s3_key }}
-          S3_VERSION_ID: ${{ steps.s3_push.outputs.s3_version_id }}
         run: |
           aws deploy create-deployment \
             --application-name "${{ vars.CODEDEPLOY_APP }}" \
             --deployment-group-name "${{ vars.CODEDEPLOY_GROUP }}" \
-            --s3-location "bucket=${{ vars.S3_BUCKET }},key=$S3_KEY,bundleType=zip,version=$S3_VERSION_ID" \
+            --s3-location "bucket=${{ vars.S3_BUCKET }},key=$S3_KEY,bundleType=zip" \
             --description "Deploy commit ${{ github.sha }}"

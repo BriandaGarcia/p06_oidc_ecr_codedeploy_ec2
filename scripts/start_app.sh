@@ -2,16 +2,7 @@
 set -euo pipefail
 
 APP_DIR="/opt/mi-app"
-APP_VERSION_FILE="$APP_DIR/.app-version"
-
-if [[ -z "${APP_VERSION:-}" ]]; then
-  if [[ -f "$APP_VERSION_FILE" ]]; then
-    APP_VERSION="$(cat "$APP_VERSION_FILE")"
-  else
-    echo "ERROR: APP_VERSION no está definido y no existe $APP_VERSION_FILE" >&2
-    exit 1
-  fi
-fi
+APP_VERSION="${APP_VERSION:-latest}"
 export APP_VERSION
 
 cd "$APP_DIR"
