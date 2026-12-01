@@ -64,7 +64,7 @@ jobs:
           echo "- Status: ${JOB_STATUS}" >> $GITHUB_STEP_SUMMARY
           echo "- Commit: ${GITHUB_SHA}" >> $GITHUB_STEP_SUMMARY
           echo "- Image tag: ${IMAGE_TAG}" >> $GITHUB_STEP_SUMMARY
-  
+
   frontend-build:
     name: Build Frontend Docker Image
     runs-on: ubuntu-latest
@@ -102,7 +102,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           docker build -t frontend:pr ./frontend/.
-      
+
       - name: Escribir summary del job (Frontend)
         if: always()
         env:
@@ -114,7 +114,7 @@ jobs:
           echo "- Status: ${JOB_STATUS}" >> $GITHUB_STEP_SUMMARY
           echo "- Commit: ${GITHUB_SHA}" >> $GITHUB_STEP_SUMMARY
           echo "- Image tag: ${IMAGE_TAG}" >> $GITHUB_STEP_SUMMARY
-  
+
   deploy:
     name: Deploy to AWS
     if: github.event_name != 'pull_request'
@@ -145,13 +145,14 @@ jobs:
         env:
           DEPLOY_AWS_REGION: ${{ vars.AWS_REGION }}
           DEPLOY_ECR_REGISTRY: ${{ vars.ECR_REGISTRY }}
+          DEPLOY_APP_VERSION: ${{ github.sha }}
         run: |
           cat > scripts/start_app.sh <<EOF
           #!/bin/bash
           set -euo pipefail
 
           APP_DIR="/opt/mi-app"
-          APP_VERSION="\${APP_VERSION:-latest}"
+          APP_VERSION="\${APP_VERSION:-${DEPLOY_APP_VERSION}}"
           export APP_VERSION
 
           cd "\$APP_DIR"
